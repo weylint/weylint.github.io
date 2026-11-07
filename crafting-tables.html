@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Crafting Tables — White Tiger</title>
-    <script src="nav.js?v=5"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="nav.js?v=6"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
     <style>
         *, *::before, *::after { box-sizing: border-box; }
         body {
@@ -360,7 +360,7 @@ function renderChart2(tables) {
     const counts = { Fixed: [0,0,0,0,0,0,0], Basic: [0,0,0,0,0,0,0], Advanced: [0,0,0,0,0,0,0], Modern: [0,0,0,0,0,0,0] };
 
     for (const t of tables) {
-        if (t.SkillMultiplier === 1.0) {
+        if (Math.abs(t.SkillMultiplier - 1) < 1e-6) {
             if (!canBeUpgraded(t)) {
                 counts.Fixed[0]++;           // bar 0: fixed
             } else {
@@ -368,7 +368,7 @@ function renderChart2(tables) {
                 counts[tier][1]++;           // bar 1: empty but upgradeable — colour by potential tier
             }
         } else {
-            const mi = INSTALLED_MULTS.indexOf(t.SkillMultiplier);
+            const mi = INSTALLED_MULTS.findIndex(m => Math.abs(m - t.SkillMultiplier) < 1e-6);
             if (mi === -1) continue;
             const tier = classifyTier(t);   // classifyTier returns Basic/Advanced/Modern for these
             if (tier !== 'None') counts[tier][mi + 2]++;
@@ -377,7 +377,10 @@ function renderChart2(tables) {
 
     const actualFixed = counts.Fixed[0];
     const actualEmpty = counts.Basic[1] + counts.Advanced[1] + counts.Modern[1];
-    const Y_MAX = 720;
+    // Bars 0–1 are drawn with an axis break; the cap must still fit every other bar.
+    const otherMax = Math.max(0, ...X_LABELS.slice(2).map((_, k) =>
+        ['Basic', 'Advanced', 'Modern'].reduce((s, tier) => s + counts[tier][k + 2], 0)));
+    const Y_MAX = Math.max(720, Math.ceil(otherMax * 1.1 / 10) * 10);
 
     const datasets = ['Fixed', 'Basic', 'Advanced', 'Modern']
         .filter(tier => counts[tier].some(v => v > 0))
@@ -452,7 +455,7 @@ function renderChart2(tables) {
 }
 
 function renderChart3(tables) {
-    const subset = tables.filter(t => t.SkillMultiplier === 0.75);
+    const subset = tables.filter(t => Math.abs(t.SkillMultiplier - 0.75) < 1e-6);
     const countMap = {};
     for (const t of subset) {
         const prof = t.ModuleSkillType || 'Unknown';

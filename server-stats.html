@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Server Stats - White Tiger</title>
-    <script src="nav.js?v=5"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="nav.js?v=6"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
     <style>
         * {
             margin: 0;
@@ -56,17 +56,6 @@
             display: none;
         }
 
-        .fallback-note {
-            background: #0d1117;
-            border-left: 3px solid #e3b341;
-            border: 1px solid #30363d;
-            border-radius: 6px;
-            padding: 10px 14px;
-            margin-bottom: 16px;
-            font-size: 0.8rem;
-            color: #e3b341;
-            display: none;
-        }
 
         .chart-options {
             display: flex;
@@ -127,7 +116,6 @@
         </header>
 
         <div id="error-banner" class="error-banner"></div>
-        <div id="fallback-note" class="fallback-note"></div>
 
         <div class="chart-options">
             <label>
@@ -208,15 +196,8 @@
         };
 
         function serverBase(server) {
-            return server.base || `https://gs1-${server.code}.play.eco`;
+            return `https://gs1-${server.code}.play.eco`;
         }
-
-        // An https:// page may only fetch https:// URLs, so plain-HTTP fallbacks are usable
-        // only when the page itself is served locally over http:// or opened from file://.
-        const ALLOW_INSECURE_FALLBACK = location.protocol !== 'https:';
-
-        // Servers that fell back to their local endpoint, reported in the banner.
-        const usedFallback = new Set();
 
         async function fetchJson(url) {
             // A dead host would otherwise hold up Promise.all in main() until the browser gives up.
@@ -226,21 +207,10 @@
         }
 
         async function fetchDataset(server, dataSet) {
-            const path = `/datasets/get?dataSet=${dataSet}`;
             try {
-                return await fetchJson(`${serverBase(server)}${path}`);
+                return await fetchJson(`${serverBase(server)}/datasets/get?dataSet=${dataSet}`);
             } catch {
-                // Primary host is missing or unreachable — try the local-only fallback.
-                const fallback = server.fallbackBase;
-                if (!fallback) return null;
-                if (!ALLOW_INSECURE_FALLBACK && fallback.startsWith('http://')) return null;
-                try {
-                    const data = await fetchJson(`${fallback}${path}`);
-                    usedFallback.add(server.name);
-                    return data;
-                } catch {
-                    return null;
-                }
+                return null;
             }
         }
 
@@ -398,12 +368,6 @@
                 const banner = document.getElementById('error-banner');
                 banner.textContent = `Could not load data for: ${uniqueFailed.join(', ')}`;
                 banner.style.display = 'block';
-            }
-
-            if (usedFallback.size > 0) {
-                const note = document.getElementById('fallback-note');
-                note.textContent = `Using local fallback endpoint for: ${[...usedFallback].join(', ')}`;
-                note.style.display = 'block';
             }
 
             const nutritionResults     = results.filter(r => r.key === 'nutrition');

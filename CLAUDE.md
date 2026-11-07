@@ -16,6 +16,7 @@ No build system. Plain HTML files with inline `<script>` tags, served via GitHub
 | `election-diff.html` | Side-by-side diff for active elections proposing law changes |
 | `draft-diff.html` | Side-by-side diff for laws with an unproposed draft; hides drafts identical to their law |
 | `law-compare.html` | Free-form diff of any two laws (`?a=ID&b=ID`); pairs sections by header name, exact then fuzzy |
+| `law-render.js` | Shared Eco law markup renderer — `LawRender.formatEcoText()` / `.convertMarkup()` / `.sanitize()`. Escapes everything outside its own tag whitelist; load before `law-diff.js` |
 | `law-diff.js` | Shared Eco law diff module — `LawDiff.preprocessEcoLines()` / `.renderSplitBlock()` / `.countChanges()` / `.isIdentical()` — used by `election-diff.html` and `draft-diff.html` |
 | `law-diff.css` | Styles for the markup `law-diff.js` emits (`.sp-*` split view, `.eco-*` markup). Link it wherever `law-diff.js` is used |
 | `custom-stats.html` | Overview of custom stats written/read across all laws |
@@ -82,3 +83,4 @@ All pages use the same dark GitHub-style theme.
 - A shared `.js` module that emits HTML ships its styles in a matching `.css` file (see `law-diff.js` / `law-diff.css`) so pages using it cannot drift apart.
 - Do not introduce a build tool, bundler, or npm.
 - `eco-render.js` must sanitise all Eco `<color>` tags before inserting into the DOM (XSS prevention).
+- Law text is player-written: render it only through `law-render.js`, and escape every other API string (store/item names included) with `EcoRender.esc` or an equivalent, attributes too.

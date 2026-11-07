@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Talent Calculator - White Tiger</title>
-  <script src="nav.js?v=5"></script>
+  <script src="nav.js?v=6"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -761,10 +761,14 @@ function svgText(x, y, content, attrs) {
   // Bit layout (little-endian within bytes):
   //   bits 0..(N_skills-1) : skill selection bitmask
   //   bit  N_skills         : White Tiger Mode
-  //   bits N_skills+1..31   : padding
-  //   bits 32+              : talent counts, _talentBits bits each
+  //   bits talentOffset()+  : talent counts, _talentBits bits each
+  // `?c=` uses the layout below. Legacy `?b=` links put talents at bit 32, which
+  // collides with the WTM bit once there are 32 skills; they are still read.
+  function talentOffset() { return Math.ceil((_skillNodes.length + 1) / 8) * 8; }
+
   function serializeState() {
-    const totalBits = 32 + _talentNodes.length * _talentBits;
+    const off = talentOffset();
+    const totalBits = off + _talentNodes.length * _talentBits;
     const buf = new Uint8Array(Math.ceil(totalBits / 8));
 
     _skillNodes.forEach((node, i) => {
@@ -774,21 +778,22 @@ function svgText(x, y, content, attrs) {
 
     _talentNodes.forEach((node, j) => {
       const count = state.takenTalents.get(node.id) || 0;
-      if (count) writeBits(buf, 32 + j * _talentBits, _talentBits, count);
+      if (count) writeBits(buf, off + j * _talentBits, _talentBits, count);
     });
 
     let end = buf.length;
     while (end > 0 && buf[end - 1] === 0) end--;
     const hex = Array.from(buf.subarray(0, end)).map(b => b.toString(16).padStart(2, '0')).join('');
-    history.replaceState(null, '', hex ? '?b=' + hex : location.pathname);
+    history.replaceState(null, '', hex ? '?c=' + hex : location.pathname);
   }
 
   function deserializeState() {
     const p = new URLSearchParams(location.search);
-    if (!p.has('b')) return;
-
-    const hex = p.get('b');
-    const bytes = new Uint8Array(hex.match(/.{1,2}/g).map(h => parseInt(h, 16)));
+    const legacy = !p.has('c');
+    const hex = p.get(legacy ? 'b' : 'c') || '';
+    if (!/^(?:[0-9a-f]{2})+$/i.test(hex)) return;
+    const bytes = new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16)));
+    const off = legacy ? 32 : talentOffset();
 
     state.whiteTigerMode = !!getBit(bytes, _skillNodes.length);
     document.getElementById('wt-mode-btn').classList.toggle('active', state.whiteTigerMode);
@@ -802,7 +807,7 @@ function svgText(x, y, content, attrs) {
     state.takenTalents.clear();
     state.takenBySkillLevel.clear();
     _talentNodes.forEach((node, j) => {
-      const count = readBits(bytes, 32 + j * _talentBits, _talentBits);
+      const count = Math.min(readBits(bytes, off + j * _talentBits, _talentBits), node.maxTakes);
       if (count && state.allocatedSkills.has(node.skillId)) {
         state.takenTalents.set(node.id, count);
         state.takenBySkillLevel.set(node.levelKey, node.id);

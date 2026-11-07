@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Custom Stats - White Tiger</title>
-    <script src="nav.js?v=5"></script>
+    <script src="nav.js?v=6"></script>
     <style>
         * {
             margin: 0;
@@ -215,7 +215,7 @@
             try {
                 const res  = await fetch('https://gs1-wt.play.eco/api/v1/laws');
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const laws = (await res.json()).filter(l => l.State !== 'Removed');
+                const laws = (await res.json()).filter(l => l.State === 'Active' || l.State === 'Proposed');
 
                 const statMap = new Map();
                 for (const law of laws) {

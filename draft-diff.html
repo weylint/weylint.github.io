@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Draft Diff - White Tiger</title>
-    <script src="nav.js?v=5"></script>
+    <script src="nav.js?v=6"></script>
     <link rel="stylesheet" href="law-diff.css">
+    <script src="law-render.js"></script>
     <script src="law-diff.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -310,7 +311,7 @@
             // pair-header (which just repeated the law name) is gone.
             const head = `
                 <div class="sp-head">
-                    <div>Active &middot; <a href="law-view.html?id=${base.Id}">#${base.Id}</a></div>
+                    <div>${escapeHtml(base.State)} &middot; <a href="law-view.html?id=${base.Id}">#${base.Id}</a></div>
                     <div>Draft &middot; <a href="law-view.html?id=${draft.Id}">#${draft.Id}</a></div>
                 </div>`;
 
@@ -392,13 +393,8 @@
                     (differs ? changed : untouched).push(differs ? p : p.draft);
                 }
 
-                if (changed.length === 0 && !untouched.length && !unmatched.length) {
-                    const anyDraft = laws.some(l => DRAFT_STATES.includes(l.State));
-                    container.innerHTML = `<div class="no-data">${
-                        anyDraft
-                            ? 'Drafts exist, but none of them match an active or proposed law by name.'
-                            : 'No draft laws on the server right now.'
-                    }</div>`;
+                if (!pairs.length && !unmatched.length) {
+                    container.innerHTML = '<div class="no-data">No draft laws on the server right now.</div>';
                     return;
                 }
 

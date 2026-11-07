@@ -43,9 +43,9 @@ Returns all laws on the server (including removed ones).
 
 ### Usage notes
 
-- Filter `State !== 'Removed'` before rendering.
+- `laws.html` and `custom-stats.html` show only `Active` and `Proposed` laws.
 - Sort order: `Active` before `Proposed`, then alphabetically by `Name`.
-- `UserDescription` and `Description` both contain Eco markup — pass through `formatEcoText()` before inserting into the DOM.
+- `UserDescription` and `Description` both contain player-written Eco markup — render only through `law-render.js` (`LawRender.formatEcoText()` / `.convertMarkup()`), which escapes everything outside its tag whitelist.
 
 ---
 

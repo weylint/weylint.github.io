@@ -1,5 +1,5 @@
 /**
- * law-diff.js — shared Eco law diffing helpers.
+ * law-diff.js — shared Eco law diffing helpers. Requires law-render.js.
  *
  * Used by election-diff.html (current law → proposed law) and
  * draft-diff.html (active law → draft law). Both render the same side-by-side
@@ -19,56 +19,37 @@
 
     // ── Eco text preprocessing ──────────────────────────────────────────────
     // Converts raw Eco markup to an array of normalized display lines.
+    // Section headers become \x01-delimited sentinels so they stay inline.
 
     function preprocessEcoLines(raw) {
         if (!raw) return [];
-        let s = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-
-        // Strip <nl ...> wrappers used in some API endpoints
-        s = s.replace(/<nl[^>]*>([\s\S]*?)<\/nl>/g, '$1\n');
-
-        let prev, passes = 0;
-        do {
-            prev = s;
-            s = s
-                .replace(/<foldout><linktext>([\s\S]*?)<\/linktext><title>[\s\S]*?<\/title>([\s\S]*?)<\/foldout>/g,
-                    (_, sum, body) => `<span class="eco-foldout"><span class="eco-foldout-label">${sum}</span><span class="eco-foldout-tooltip">${body.trim().replace(/\n/g, '<br>')}</span></span>`)
-                .replace(/<link="[^"]*"><icon[^>]*><color=#([0-9A-Fa-f]{6})[0-9A-Fa-f]{0,2}>([\s\S]*?)<\/color><\/icon><\/link>/g,
-                    (_, rgb, text) => `<span class="eco-chip" style="color:#${rgb}">${text}</span>`)
-                .replace(/<link="[^"]*"><icon[^>]*>([\s\S]*?)<\/icon><\/link>/g,
-                    (_, text) => `<span class="eco-chip">${text}</span>`)
-                .replace(/<link="[^"]*">([\s\S]*?)<\/link>/g, '$1')
-                .replace(/<icon[^>]*>([\s\S]*?)<\/icon>/g, '$1')
-                // Use a control-char sentinel for section headers (keeps them inline)
-                .replace(/<style="Header">([\s\S]*?)<\/style>/g, '\x01$1\x01')
-                .replace(/<style="Government">([\s\S]*?)<\/style>/g, '<span class="eco-govt">$1</span>')
-                .replace(/<style="Currency">([\s\S]*?)<\/style>/g, '<span class="eco-currency">$1</span>')
-                .replace(/<style="BankAccount">([\s\S]*?)<\/style>/g, '<span class="eco-bank">$1</span>')
-                .replace(/<style="Positive">([\s\S]*?)<\/style>/g, '<span class="eco-positive">$1</span>')
-                .replace(/<style="[^"]*">([\s\S]*?)<\/style>/g, '$1');
-        } while (s !== prev && ++passes < 10);
-
-        s = s.replace(/<color=#([0-9A-Fa-f]{6})[0-9A-Fa-f]{0,2}>/g, '<span style="color:#$1">');
-        s = s.replace(/<\/color>/g, '</span>');
-
-        const savedI = [];
-        s = s.replace(/<i>[\s\S]*?<\/i>/gi, m => { savedI.push(m); return `\x00${savedI.length - 1}\x00`; });
-
-        s = s.replace(/\bthen\s+if\b/gi, 'then\nif');
-        s = s.replace(/([^\n]+?)(if)(?=[ \t])/gi, '$1\nif');
-        s = s.replace(/\belse\s*\n\s*if\b/gi, 'else if');
-        s = s.replace(/\band\s*\n\s*if\b/gi, 'and if');
-
-        s = s.replace(/\x00(\d+)\x00/g, (_, i) =>
-            savedI[+i].replace(/^<i>([\s\S]*?)<\/i>$/i, (_, c) =>
-                '\n// ' + c.trim().replace(/\n\s*/g, '\n// ') + '\n'));
-
-        return s.split('\n').map(l => l.trimStart());
+        return LawRender.convertMarkup(raw, {header: t => `\x01${t}\x01`})
+            .split('\n').map(l => l.trimStart());
     }
 
     // ── LCS diff ────────────────────────────────────────────────────────────
 
+    // Above this many LCS cells the middle is shown as a plain replace, so a
+    // huge law cannot exhaust memory.
+    const MAX_LCS_CELLS = 4e6;
+
     function computeDiff(a, b) {
+        // Common prefix/suffix need no LCS and are most of a typical revision.
+        let pre = 0;
+        while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+        let suf = 0;
+        while (suf < a.length - pre && suf < b.length - pre
+               && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+        const head = a.slice(0, pre).map(s => ({t: 'eq', s}));
+        const tail = a.slice(a.length - suf).map(s => ({t: 'eq', s}));
+        const am = a.slice(pre, a.length - suf), bm = b.slice(pre, b.length - suf);
+        const mid = (am.length + 1) * (bm.length + 1) > MAX_LCS_CELLS
+            ? [...am.map(s => ({t: 'del', s})), ...bm.map(s => ({t: 'ins', s}))]
+            : lcsDiff(am, bm);
+        return head.concat(mid, tail);
+    }
+
+    function lcsDiff(a, b) {
         const m = a.length, n = b.length;
         const dp = Array.from({length: m + 1}, () => new Uint32Array(n + 1));
         for (let i = 1; i <= m; i++)

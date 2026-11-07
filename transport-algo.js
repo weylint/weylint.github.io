@@ -17,6 +17,7 @@
 // config (optional, used when itemData is supplied):
 //   { vehicles: [{ name, slots, weightG }], backpack: { slots, weightG }, hands: { slots } }
 //   Vehicle capacities are summed into one shared budget.
+//   The buyer's Balance is shared by all items on a route (spent in profit order).
 //   Backpack only holds !isCarried items. Hands slot holds isCarried items (no weight cost).
 //
 // Capacity fill order per route (budgets reset per route = one trip):
@@ -121,6 +122,8 @@ const TransportAlgo = (() => {
             profitPerUnit,
             qty,
             totalProfit:   profitPerUnit * qty,
+            _sell:         sell,
+            _buy:          buy,
             handsQty:      0,
             backpackQty:   0,
             vehicleQty:    0,
@@ -129,13 +132,32 @@ const TransportAlgo = (() => {
       }
     }
 
-    const routes = Object.values(routeMap);
+    let routes = Object.values(routeMap);
 
     const applyCapacity = !!(itemData && config && Object.keys(itemData).length > 0);
 
     for (const route of routes) {
       // Profitable items first, break-even items at the bottom
       route.items.sort((a, b) => b.profitPerUnit - a.profitPerUnit);
+
+      // The buyer's cash, each buy order's appetite and each sell order's stock
+      // are shared by every item on the route, so spend them in profit order.
+      let balance = route.items.length ? route.items[0]._buy.storeBalance : 0;
+      const left = new Map();
+      const remain = (offer, init) => left.has(offer) ? left.get(offer) : init;
+      for (const it of route.items) {
+        let q = Math.min(it.qty, remain(it._sell, it._sell.qty), remain(it._buy, it._buy.maxNumWanted));
+        if (it.buyPrice > 0) q = Math.min(q, Math.floor(balance / it.buyPrice + 1e-9));
+        q = Math.max(q, 0);
+        left.set(it._sell, remain(it._sell, it._sell.qty) - q);
+        left.set(it._buy, remain(it._buy, it._buy.maxNumWanted) - q);
+        balance -= q * it.buyPrice;
+        it.qty = q;
+        it.totalProfit = it.profitPerUnit * q;
+        delete it._sell;
+        delete it._buy;
+      }
+      route.items = route.items.filter(it => it.qty > 0);
 
       if (applyCapacity) {
         // Per-route mutable budgets — reset each route (= one trip)
@@ -199,6 +221,8 @@ const TransportAlgo = (() => {
         (sum, i) => (i.profitPerUnit > 0 ? sum + i.totalProfit : sum), 0
       );
     }
+
+    routes = routes.filter(r => r.items.length > 0);
 
     // Sort routes by total profit descending; altruistic-only routes (totalProfit==0) rank last
     routes.sort((a, b) => b.totalProfit - a.totalProfit);

@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Laws - White Tiger</title>
-    <script src="nav.js?v=5"></script>
+    <script src="nav.js?v=6"></script>
+    <script src="law-render.js"></script>
     <style>
         * {
             margin: 0;
@@ -152,6 +153,11 @@
             color: #c9d1d9;
         }
 
+        /* The nav is a drawer on phones, so the block just fills its container */
+        @media (max-width: 767px) {
+            .law-code-block { margin-left: 0; width: auto; }
+        }
+
         /* Eco markup styles */
         .eco-header {
             color: #58a6ff;
@@ -275,120 +281,7 @@
                 .replace(/"/g, '&quot;');
         }
 
-        function formatEcoText(raw) {
-            if (!raw) return '';
-            let s = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-
-            let prev;
-            let passes = 0;
-            do {
-                prev = s;
-                s = s
-                    // Foldout → tooltip (replace \n in body immediately so line-by-line doesn't break it)
-                    .replace(/<foldout><linktext>([\s\S]*?)<\/linktext><title>[\s\S]*?<\/title>([\s\S]*?)<\/foldout>/g,
-                        (_, sum, body) => `<span class="eco-foldout"><span class="eco-foldout-label">${sum}</span><span class="eco-foldout-tooltip">${body.trim().replace(/\n/g, '<br>')}</span></span>`)
-                    // Chip: link > icon > color > text
-                    .replace(/<link="[^"]*"><icon[^>]*><color=#([0-9A-Fa-f]{6})[0-9A-Fa-f]{0,2}>([\s\S]*?)<\/color><\/icon><\/link>/g,
-                        (_, rgb, text) => `<span class="eco-chip" style="color:#${rgb}">${text}</span>`)
-                    // Chip: link > icon > text (no color)
-                    .replace(/<link="[^"]*"><icon[^>]*>([\s\S]*?)<\/icon><\/link>/g,
-                        (_, text) => `<span class="eco-chip">${text}</span>`)
-                    // Fallback: bare link / icon
-                    .replace(/<link="[^"]*">([\s\S]*?)<\/link>/g, '$1')
-                    .replace(/<icon[^>]*>([\s\S]*?)<\/icon>/g, '$1')
-                    // Named styles
-                    .replace(/<style="Header">([\s\S]*?)<\/style>/g, '<div class="eco-header">$1</div>')
-                    .replace(/<style="Government">([\s\S]*?)<\/style>/g, '<span class="eco-govt">$1</span>')
-                    .replace(/<style="Currency">([\s\S]*?)<\/style>/g, '<span class="eco-currency">$1</span>')
-                    .replace(/<style="BankAccount">([\s\S]*?)<\/style>/g, '<span class="eco-bank">$1</span>')
-                    .replace(/<style="Positive">([\s\S]*?)<\/style>/g, '<span class="eco-positive">$1</span>')
-                    .replace(/<style="[^"]*">([\s\S]*?)<\/style>/g, '$1');
-            } while (s !== prev && ++passes < 10);
-
-            // Remaining color tags
-            s = s.replace(/<color=#([0-9A-Fa-f]{6})[0-9A-Fa-f]{0,2}>/g, '<span style="color:#$1">');
-            s = s.replace(/<\/color>/g, '</span>');
-
-            // Stash <i> blocks before splitting so their text isn't treated as law code
-            // (newlines are left as-is; unstash step converts them to // comment lines)
-            const savedIBlocks = [];
-            s = s.replace(/<i>[\s\S]*?<\/i>/gi, m => { savedIBlocks.push(m); return `\x00I${savedIBlocks.length - 1}\x00`; });
-
-            // Force all mid-line 'if' onto its own line, then rejoin compound keywords
-            s = s.replace(/\bthen\s+if\b/gi, 'then\nif');
-            s = s.replace(/([^\n]+?)(if)(?=[ \t])/gi, '$1\nif');
-            s = s.replace(/\belse\s*\n\s*if\b/gi, 'else if');
-            s = s.replace(/\band\s*\n\s*if\b/gi, 'and if');
-
-            // Restore <i> blocks as // comment lines so they enter the line numbering system
-            s = s.replace(/\x00I(\d+)\x00/g, (_, i) =>
-                savedIBlocks[+i].replace(/^<i>([\s\S]*?)<\/i>$/i, (_, c) =>
-                    '\n// ' + c.trim().replace(/\n\s*/g, '\n// ') + '\n'
-                )
-            );
-
-            // Line-by-line: stateful depth tracker for if/then hierarchy
-            let lineNum = 0;
-            let depth = 0;
-            let lastKw = 'on';
-
-            const htmlLines = s.split('\n').map(line => {
-                const trimmed = line.trimStart();
-                if (!trimmed) return '<div class="eco-spacer"></div>';
-                // Headers must render outside the eco-line wrapper so block margins apply
-                if (trimmed.startsWith('<div class="eco-header">')) { depth = 0; return trimmed; }
-
-                const kw =
-                    /^on\s+(event|every)\b/i.test(trimmed) ? 'on'     :
-                    /^else\s+if\b/i.test(trimmed)          ? 'elseif' :
-                    /^and\s+if\b/i.test(trimmed)           ? 'andif'  :
-                    /^else\b/i.test(trimmed)               ? 'else'   :
-                    /^if\b/i.test(trimmed)                 ? 'if'     :
-                    /^then\b/i.test(trimmed)               ? 'then'   :
-                    /^(and|or|not)\b/i.test(trimmed)       ? 'andor'  :
-                    /^\/\//.test(trimmed)                  ? 'comment':
-                    null;
-
-                if      (kw === 'on')                                { depth = 0; }
-                else if (kw === 'if')                                { depth = lastKw === 'then' ? depth + 1 : 1; }
-                else if (kw === 'then')                              { depth = depth + 1; }
-                else if (kw === 'andif' || kw === 'elseif' || kw === 'else') { depth = 1; }
-                // 'andor' inherits current depth; non-keyword lines do too
-                if (trimmed.startsWith('<div class="eco-header">')) depth = 0;
-
-                // 'andif' acts like 'if' for subsequent 'then' depth decisions
-                // 'andor' records itself so a following 'if' knows not to go deeper
-                if (kw && kw !== 'comment') lastKw = kw === 'andif' ? 'if' : kw;
-
-                // Lines indented in the raw text (e.g. action content directly under 'on event')
-                // get a line number and at least depth 1 even when no keyword set the depth.
-                const isIndented = line.length > trimmed.length;
-                const showLineNum = kw !== null || isIndented;
-                if (showLineNum) lineNum++;
-
-                const content = kw === 'comment'
-                    ? `<span class="eco-comment">${trimmed}</span>`
-                    : trimmed
-                        .replace(/^(on\s+event|on\s+every)\b/i,  '<span class="eco-kw-event">$1</span>')
-                        .replace(/^(then)\b/i,                    '<span class="eco-kw-then">$1</span>')
-                        .replace(/^(else\s+if|and\s+if|if)\b/i,   '<span class="eco-kw-cond">$1</span>')
-                        .replace(/^(else)\b/i,                    '<span class="eco-kw-cond">$1</span>')
-                        .replace(/^(and|or|not)\b/i,              '<span class="eco-kw-op">$1</span>');
-
-                const lnHtml = showLineNum
-                    ? `<span class="eco-ln">${lineNum}</span>`
-                    : `<span class="eco-ln eco-ln-empty"></span>`;
-
-                const blockClass = (kw === 'on' || kw === 'elseif' || kw === 'else') ? ' eco-line-block' : '';
-                // If a line is indented in the raw text but depth is still 0 (right under 'on event'),
-                // display it at depth 1 so it isn't flush with the event line.
-                const displayDepth = (isIndented && depth === 0) ? 1 : depth;
-                const indent = displayDepth * 1.5;
-
-                return `<div class="eco-line${blockClass}"><span class="eco-ln-wrap">${lnHtml}</span><span class="eco-lc" style="padding-left:${indent}em">${content}</span></div>`;
-            });
-            return htmlLines.join('\n');
-        }
+        const formatEcoText = LawRender.formatEcoText;
 
         function renderLaw(law) {
             const color = stateColor(law.State);
@@ -424,7 +317,7 @@
                 const laws = await res.json();
 
                 const visible = laws
-                    .filter(l => l.State !== 'Removed')
+                    .filter(l => l.State === 'Active' || l.State === 'Proposed')
                     .sort((a, b) => {
                         const oa = STATE_ORDER[a.State] ?? 99;
                         const ob = STATE_ORDER[b.State] ?? 99;

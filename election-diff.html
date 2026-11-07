@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Elections - White Tiger</title>
-    <script src="nav.js?v=5"></script>
-    <script src="temp/elections-fallback.js"></script>
+    <script src="nav.js?v=6"></script>
     <link rel="stylesheet" href="law-diff.css">
+    <script src="law-render.js"></script>
     <script src="law-diff.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -192,6 +192,17 @@
             return ids.length === 2 ? [ids[0], ids[1]] : null;
         }
 
+        // A saved /elections response, fetched only when the live server fails.
+        function loadSnapshot() {
+            return new Promise(resolve => {
+                const s = document.createElement('script');
+                s.src = 'temp/elections-fallback.js';
+                s.onload  = () => resolve(window.ELECTIONS_FALLBACK || null);
+                s.onerror = () => resolve(null);
+                document.head.appendChild(s);
+            });
+        }
+
         async function main() {
             const container = document.getElementById('main');
             const banner    = document.getElementById('error-banner');
@@ -199,9 +210,12 @@
             try {
                 const elections = await fetch(`${API}/elections?returnActive=true`)
                     .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-                    .catch(() => {
-                        if (window.ELECTIONS_FALLBACK) return window.ELECTIONS_FALLBACK;
-                        throw new Error('Server offline and no fallback available');
+                    .catch(async err => {
+                        const snapshot = await loadSnapshot();
+                        if (!snapshot) throw err;
+                        banner.textContent = `Server unreachable (${err.message}) \u2014 showing an old saved snapshot, not the current elections.`;
+                        banner.style.display = 'block';
+                        return snapshot;
                     });
 
                 // Filter to elections that have law-change provisions
@@ -227,9 +241,12 @@
                     lawElections.flatMap(e => e.lawProvisions.flatMap(p => [p.oldId, p.newId]))
                 )];
                 const lawMap = {};
+                // A failed law shows up as a per-provision error instead of failing the page.
                 await Promise.all(allIds.map(async id => {
-                    const r = await fetch(`${API}/laws/${id}`);
-                    if (r.ok) lawMap[id] = await r.json();
+                    try {
+                        const r = await fetch(`${API}/laws/${id}`);
+                        if (r.ok) lawMap[id] = await r.json();
+                    } catch {}
                 }));
 
                 // Render

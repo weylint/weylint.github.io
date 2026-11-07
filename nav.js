@@ -12,6 +12,7 @@
     <a class="wt-nav-link" href="meteorstore.html" data-page="meteorstore.html">Meteor Store</a>
     <a class="wt-nav-link" href="dinnerparty.html" data-page="dinnerparty.html">Dinner Party</a>
     <a class="wt-nav-link" href="crafting-tables.html" data-page="crafting-tables.html">Crafting Tables</a>
+    <a class="wt-nav-link" href="transport.html" data-page="transport.html">Transport</a>
     <div class="wt-nav-section">Server</div>
     <a class="wt-nav-link" href="server-stats.html" data-page="server-stats.html">Server Stats</a>
     <a class="wt-nav-link" href="co2.html" data-page="co2.html">CO₂ by Day</a>
@@ -211,7 +212,7 @@
         // Mobile top bar
         const mobileBar = document.createElement('div');
         mobileBar.className = 'wt-mobile-bar';
-        mobileBar.innerHTML = '<button class="wt-hamburger" aria-label="Men\u00fc \u00f6ffnen">&#9776;</button><span class="wt-mobile-bar-title">White Tiger</span>';
+        mobileBar.innerHTML = '<button class="wt-hamburger" aria-label="Open menu">&#9776;</button><span class="wt-mobile-bar-title">White Tiger</span>';
         body.insertBefore(mobileBar, body.firstChild);
 
         // Inject nav

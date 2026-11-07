@@ -181,6 +181,26 @@
       { label: 'qty capped to 5 by balance (50/10)',   passed: routes[0]?.items[0]?.qty === 5 },
     ]));
 
+    // 7b. Balance is shared across items on one route
+    results.push(runCase('7b. Shared balance cap', [
+      store('StoreA', true, 'Euro', 1000, [sellOffer('Wood', 5, 20), sellOffer('Stone', 1, 20)]),
+      // balance=100: Wood (profit 5) takes 10×10=100, nothing left for Stone
+      store('StoreB', true, 'Euro', 100,  [buyOffer ('Wood', 10, 20), buyOffer('Stone', 3, 20)]),
+    ], routes => [
+      { label: 'Wood gets the whole balance (10)',   passed: routes[0]?.items.find(i => i.itemName === 'Wood')?.qty === 10 },
+      { label: 'Stone dropped (no balance left)',    passed: !routes[0]?.items.some(i => i.itemName === 'Stone') },
+      { label: 'Total profit 50',                    passed: routes[0]?.totalProfit === 50 },
+    ]));
+
+    // 7c. One buy order fed by two sell orders of the same item
+    results.push(runCase('7c. Shared buy-order appetite', [
+      store('StoreA', true, 'Euro', 1000, [sellOffer('Wood', 5, 20), sellOffer('Wood', 6, 20)]),
+      store('StoreB', true, 'Euro', 1000, [buyOffer ('Wood', 10, 15)]),
+    ], routes => [
+      { label: 'Total qty capped at 15',             passed: routes[0]?.items.reduce((s, i) => s + i.qty, 0) === 15 },
+      { label: 'Cheaper sell order filled first',    passed: routes[0]?.items[0]?.sellPrice === 5 && routes[0]?.items[0]?.qty === 15 },
+    ]));
+
     // 8. MaxNumWanted cap
     results.push(runCase('8. MaxNumWanted cap', [
       store('StoreA', true, 'Euro', 1000, [sellOffer('Wood', 5, 20)]),

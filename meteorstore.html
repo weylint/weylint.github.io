@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meteor Store - Buying Offers</title>
-    <script src="nav.js?v=5"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="nav.js?v=6"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
     <style>
         * {
             margin: 0;
@@ -374,6 +374,7 @@
                 const allStores = storesData.Stores || [];
                 
                 allStores.forEach(store => {
+                    if (store.Enabled === false) return;  // closed stores sell nothing
                     const offers = store.AllOffers || [];
                     offers.forEach(offer => {
                         // Check for selling offers (Buying = false)
@@ -457,9 +458,9 @@
                     
                     return `
                         <tr>
-                            <td data-value="${offer.ItemName || 'N/A'}">${offer.ItemName || 'N/A'}</td>
-                            <td data-value="${offer.StoreName}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
-                            <td data-value="${skillName}">${skillName}</td>
+                            <td data-value="${EcoRender.esc(offer.ItemName || 'N/A')}">${EcoRender.esc(offer.ItemName || 'N/A')}</td>
+                            <td data-value="${EcoRender.esc(offer.StoreName)}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
+                            <td data-value="${EcoRender.esc(skillName)}">${EcoRender.esc(skillName)}</td>
                             <td class="price align-right" data-value="${offer.Price}">${offer.Price.toFixed(2)} €</td>
                             <td class="quantity align-right" data-value="${offer.Quantity}">${offer.Quantity}</td>
                             <td class="align-right" data-value="${inRangeQty}">${availableDisplay}</td>
@@ -493,8 +494,8 @@
                     
                     return `
                         <tr>
-                            <td data-value="${offer.ItemName || 'N/A'}">${offer.ItemName || 'N/A'}</td>
-                            <td data-value="${offer.StoreName}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
+                            <td data-value="${EcoRender.esc(offer.ItemName || 'N/A')}">${EcoRender.esc(offer.ItemName || 'N/A')}</td>
+                            <td data-value="${EcoRender.esc(offer.StoreName)}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
                             <td class="price align-right" data-value="${offer.Price}">${offer.Price.toFixed(2)} €</td>
                             <td class="quantity align-right" data-value="${offer.Quantity}">${offer.Quantity}</td>
                             <td class="align-right" data-value="${inRangeQty}">${availableDisplay}</td>
@@ -529,9 +530,9 @@
                     
                     return `
                         <tr class="row-available">
-                            <td data-value="${offer.ItemName || 'N/A'}">${offer.ItemName || 'N/A'}</td>
-                            <td data-value="${offer.StoreName}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
-                            <td data-value="${skillName}">${skillName}</td>
+                            <td data-value="${EcoRender.esc(offer.ItemName || 'N/A')}">${EcoRender.esc(offer.ItemName || 'N/A')}</td>
+                            <td data-value="${EcoRender.esc(offer.StoreName)}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
+                            <td data-value="${EcoRender.esc(skillName)}">${EcoRender.esc(skillName)}</td>
                             <td class="price align-right" data-value="${offer.Price}">${offer.Price.toFixed(2)} €</td>
                             <td class="quantity align-right" data-value="${offer.Quantity}">${offer.Quantity}</td>
                             <td class="align-right" data-value="${inRangeQty}">${availableDisplay}</td>
@@ -577,7 +578,7 @@
                         <div>✓ Total stores: ${stores.length}</div>
                         <div>✓ Meteor Stores found: ${meteorStores.length}</div>
                         <div>✓ Active buying offers: ${totalBuyingOffers}</div>
-                        <div>✓ All store names: ${stores.map(s => s.Name).join(', ') || 'None found'}</div>
+                        <div>✓ All store names: ${EcoRender.esc(stores.map(s => s.Name).join(', ')) || 'None found'}</div>
                     `;
                 }
                 
@@ -896,7 +897,7 @@
                     debugInfoEl.style.display = 'block';
                     debugInfoEl.innerHTML = `
                         <div><span class="debug-label">❌ ERROR:</span></div>
-                        <div>${error.message}</div>
+                        <div>${EcoRender.esc(error.message)}</div>
                         <div>Check browser console (F12) for details</div>
                     `;
                 }
@@ -1049,17 +1050,17 @@
             headerEl.classList.add(newDirection === 'asc' ? 'sorted-asc' : 'sorted-desc');
             
             // Sort rows
+            // Tables differ in column count (paper tables have no Skill column),
+            // so sort by the clicked header's own position.
+            const col = headerEl.cellIndex;
+            const NUMERIC = ['price', 'quantity', 'available', 'expensive', 'volume'];
             rows.sort((a, b) => {
-                const aCell = a.querySelector(`td[data-value]:nth-child(${getColumnIndex(column)})`);
-                const bCell = b.querySelector(`td[data-value]:nth-child(${getColumnIndex(column)})`);
-                
-                const aValue = aCell.dataset.value;
-                const bValue = bCell.dataset.value;
+                const aValue = a.cells[col].dataset.value;
+                const bValue = b.cells[col].dataset.value;
                 
                 let comparison = 0;
                 
-                // Numeric comparison for price, quantity, volume
-                if (column === 'price' || column === 'quantity' || column === 'volume') {
+                if (NUMERIC.includes(column)) {
                     comparison = parseFloat(aValue) - parseFloat(bValue);
                 } else {
                     // String comparison for item
@@ -1073,19 +1074,6 @@
             rows.forEach(row => tbody.appendChild(row));
         }
         
-        function getColumnIndex(column) {
-            const columnMap = {
-                'item': 1,
-                'store': 2,
-                'skill': 3,
-                'price': 4,
-                'quantity': 5,
-                'available': 6,
-                'expensive': 7,
-                'volume': 8
-            };
-            return columnMap[column];
-        }
         
         // Optional: Auto-refresh every 30 seconds
         // setInterval(loadData, 30000);

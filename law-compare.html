@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Law Compare - White Tiger</title>
-    <script src="nav.js?v=5"></script>
+    <script src="nav.js?v=6"></script>
     <link rel="stylesheet" href="law-diff.css">
+    <script src="law-render.js"></script>
     <script src="law-diff.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -441,8 +442,8 @@
             const delta = `<span class="delta">`
                 + `<span class="ins">+${ins}</span><span class="del">−${del}</span></span>`;
 
-            const searchKey = `${row.left ? sectionLabel(row.left) : ''} `
-                            + `${row.right ? sectionLabel(row.right) : ''}`.toLowerCase();
+            const searchKey = `${row.left ? sectionLabel(row.left) : ''} ${
+                                 row.right ? sectionLabel(row.right) : ''}`.toLowerCase();
 
             // Position in each law: a single number when the section did not move,
             // "old \u2192 new" when it did, with a dash for the side it is missing from.
@@ -493,7 +494,7 @@
             }
 
             return `
-                <div class="sec-card" data-same="0" data-search="">
+                <div class="sec-card" data-same="0" data-pinned="1" data-search="">
                     <div class="sec-header">
                         <span class="caret">&#9660;</span>
                         ${badge(a)}
@@ -539,7 +540,7 @@
             const hideSame = document.getElementById('hide-same').checked;
             const q = document.getElementById('filter').value.trim().toLowerCase();
             let shown = 0;
-            for (const c of document.querySelectorAll('.sec-card')) {
+            for (const c of document.querySelectorAll('.sec-card:not([data-pinned])')) {
                 const sameHidden = hideSame && c.dataset.same === '1';
                 const filtered   = q && !c.dataset.search.includes(q);
                 c.style.display = sameHidden || filtered ? 'none' : '';

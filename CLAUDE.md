@@ -17,7 +17,7 @@ No build system. Plain HTML files with inline `<script>` tags, served via GitHub
 | `draft-diff.html` | Side-by-side diff for laws with an unproposed draft; hides drafts identical to their law |
 | `law-compare.html` | Free-form diff of any two laws (`?a=ID&b=ID`); pairs sections by header name, exact then fuzzy |
 | `law-render.js` | Shared Eco law markup renderer — `LawRender.formatEcoText()` / `.convertMarkup()` / `.sanitize()`. Escapes everything outside its own tag whitelist; load before `law-diff.js` |
-| `law-diff.js` | Shared Eco law diff module — `LawDiff.preprocessEcoLines()` / `.renderSplitBlock()` / `.countChanges()` / `.isIdentical()` — used by `election-diff.html` and `draft-diff.html` |
+| `law-diff.js` | Shared Eco law diff module — `LawDiff.preprocessEcoLines()` / `.renderSplitBlock()` / `.countChanges()` — used by `election-diff.html` and `draft-diff.html` |
 | `law-diff.css` | Styles for the markup `law-diff.js` emits (`.sp-*` split view, `.eco-*` markup). Link it wherever `law-diff.js` is used |
 | `custom-stats.html` | Overview of custom stats written/read across all laws |
 | `co2.html` | Live `TotalCO2` per day by hour of day, from the server's `/datasets/get` endpoint (one request per day; hourly is the finest the endpoint returns) |

@@ -9,6 +9,7 @@
  *   LawRender.convertMarkup(raw, {header}) → string  Eco tags → inline HTML, sanitized
  *   LawRender.formatEcoText(raw)           → HTML    line-numbered, indented law view
  *   LawRender.sanitize(html)               → string  escape every non-whitelisted tag
+ *   LawRender.esc(str)                     → string  escape & < > " for text and attributes
  */
 (function () {
     'use strict';
@@ -153,5 +154,5 @@
         }).join('\n');
     }
 
-    window.LawRender = { convertMarkup, formatEcoText, sanitize };
+    window.LawRender = { convertMarkup, formatEcoText, sanitize, esc };
 })();

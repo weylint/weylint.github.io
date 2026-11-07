@@ -277,14 +277,6 @@
         const MIN_SCORE   = 0.35;
         const TITLE_WEIGHT = 0.6;
 
-        function escapeHtml(s) {
-            return String(s)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
         function stateColor(state) {
             if (state === 'Active')   return '#3fb950';
             if (state === 'Proposed') return '#e3b341';
@@ -424,18 +416,18 @@
 
             let name, chip;
             if (!row.right) {
-                name = escapeHtml(sectionLabel(row.left));
+                name = LawRender.esc(sectionLabel(row.left));
                 chip = '<span class="chip chip-only-old">only in left</span>';
             } else if (!row.left) {
-                name = escapeHtml(sectionLabel(row.right));
+                name = LawRender.esc(sectionLabel(row.right));
                 chip = '<span class="chip chip-only-new">only in right</span>';
             } else if (row.exact || sectionLabel(row.left) === sectionLabel(row.right)) {
-                name = escapeHtml(sectionLabel(row.left));
+                name = LawRender.esc(sectionLabel(row.left));
                 chip = same ? '<span class="chip chip-same">identical</span>' : '';
             } else {
-                name = `${escapeHtml(sectionLabel(row.left))}`
+                name = `${LawRender.esc(sectionLabel(row.left))}`
                      + `<span class="arrow">&rarr;</span>`
-                     + `<span class="alt">${escapeHtml(sectionLabel(row.right))}</span>`;
+                     + `<span class="alt">${LawRender.esc(sectionLabel(row.right))}</span>`;
                 chip = '<span class="chip chip-fuzzy">fuzzy match</span>';
             }
 
@@ -455,7 +447,7 @@
 
             return `
                 <div class="sec-card${same ? ' collapsed' : ''}" data-same="${same ? '1' : '0'}"
-                     data-search="${escapeHtml(searchKey)}">
+                     data-search="${LawRender.esc(searchKey)}">
                     <div class="sec-header">
                         <span class="caret">&#9660;</span>
                         ${num}
@@ -475,12 +467,12 @@
             const badge = l => {
                 const c = stateColor(l.State);
                 return `<span class="chip" style="color:${c};border-color:${c}22;background:${c}11">${
-                    escapeHtml(l.State)}</span>`;
+                    LawRender.esc(l.State)}</span>`;
             };
             const head = `
                 <div class="sp-head">
-                    <div>${escapeHtml(a.Name)} &middot; ${link(a)}</div>
-                    <div>${escapeHtml(b.Name)} &middot; ${link(b)}</div>
+                    <div>${LawRender.esc(a.Name)} &middot; ${link(a)}</div>
+                    <div>${LawRender.esc(b.Name)} &middot; ${link(b)}</div>
                 </div>`;
 
             let userSection = '';
@@ -498,9 +490,9 @@
                     <div class="sec-header">
                         <span class="caret">&#9660;</span>
                         ${badge(a)}
-                        <span class="sec-name">${escapeHtml(a.Name)}
+                        <span class="sec-name">${LawRender.esc(a.Name)}
                             <span class="arrow">&rarr;</span>
-                            <span class="alt">${escapeHtml(b.Name)}</span></span>
+                            <span class="alt">${LawRender.esc(b.Name)}</span></span>
                         ${badge(b)}
                     </div>
                     <div class="sec-body">
@@ -530,9 +522,9 @@
                     const opts = groups.get(k)
                         .sort((x, y) => x.Name.localeCompare(y.Name))
                         .map(l => `<option value="${l.Id}"${String(l.Id) === String(selectedId) ? ' selected' : ''}>${
-                            escapeHtml(l.Name)} (#${l.Id})</option>`)
+                            LawRender.esc(l.Name)} (#${l.Id})</option>`)
                         .join('');
-                    return `<optgroup label="${escapeHtml(k)}">${opts}</optgroup>`;
+                    return `<optgroup label="${LawRender.esc(k)}">${opts}</optgroup>`;
                 }).join('');
         }
 

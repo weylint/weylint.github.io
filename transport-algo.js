@@ -52,12 +52,14 @@ const TransportAlgo = (() => {
       s => s.Enabled === true && s.CurrencyName === 'Euro'
     );
 
-    // sellOffers[itemName] = [{ storeName, price, qty, minDurability, storeBalance }]
-    // buyOffers[itemName]  = [{ storeName, price, maxNumWanted, minDurability, storeBalance }]
+    // sellOffers[itemName] = [{ storeName, price, qty, minDurability }]
+    // buyOffers[itemName]  = [{ storeName, price, maxNumWanted, minDurability }]
     const sellOffers = {};
     const buyOffers  = {};
+    const balanceOf  = {};   // storeName → cash the store can spend
 
     for (const store of validStores) {
+      balanceOf[store.Name] = store.Balance;
       for (const offer of (store.AllOffers || [])) {
         const item = offer.ItemName;
         if (offer.Buying === false) {
@@ -67,7 +69,6 @@ const TransportAlgo = (() => {
             price:         offer.Price,
             qty:           offer.Quantity,
             minDurability: offer.MinDurability,
-            storeBalance:  store.Balance,
           });
         } else {
           if (!buyOffers[item]) buyOffers[item] = [];
@@ -76,7 +77,6 @@ const TransportAlgo = (() => {
             price:         offer.Price,
             maxNumWanted:  offer.MaxNumWanted,
             minDurability: offer.MinDurability,
-            storeBalance:  store.Balance,
           });
         }
       }
@@ -84,6 +84,7 @@ const TransportAlgo = (() => {
 
     // routeMap key: "sellStoreName|||buyStoreName"
     const routeMap = {};
+    const offersOf = new Map();   // route item → { sell, buy } it was paired from
 
     for (const item of Object.keys(sellOffers)) {
       if (!buyOffers[item]) continue;
@@ -96,16 +97,6 @@ const TransportAlgo = (() => {
           const profitPerUnit = buy.price - sell.price;
           if (profitPerUnit < 0) continue;
 
-          // Effective quantity: limited by available stock and buyer's appetite
-          let qty = Math.min(sell.qty, buy.maxNumWanted);
-
-          // Affordability cap: buyer's cash balance limits how many units they can pay for
-          if (buy.price > 0) {
-            qty = Math.min(qty, Math.floor(buy.storeBalance / buy.price));
-          }
-
-          if (qty <= 0) continue;
-
           const key = `${sell.storeName}|||${buy.storeName}`;
           if (!routeMap[key]) {
             routeMap[key] = {
@@ -115,19 +106,19 @@ const TransportAlgo = (() => {
               items:       [],
             };
           }
-          routeMap[key].items.push({
+          const routeItem = {
             itemName:      item,
             sellPrice:     sell.price,   // price you PAY at sellStore
             buyPrice:      buy.price,    // price you RECEIVE at buyStore
             profitPerUnit,
-            qty,
-            totalProfit:   profitPerUnit * qty,
-            _sell:         sell,
-            _buy:          buy,
+            qty:           0,            // set by the route budget pass below
+            totalProfit:   0,
             handsQty:      0,
             backpackQty:   0,
             vehicleQty:    0,
-          });
+          };
+          routeMap[key].items.push(routeItem);
+          offersOf.set(routeItem, { sell, buy });
         }
       }
     }
@@ -140,22 +131,25 @@ const TransportAlgo = (() => {
       // Profitable items first, break-even items at the bottom
       route.items.sort((a, b) => b.profitPerUnit - a.profitPerUnit);
 
-      // The buyer's cash, each buy order's appetite and each sell order's stock
-      // are shared by every item on the route, so spend them in profit order.
-      let balance = route.items.length ? route.items[0]._buy.storeBalance : 0;
-      const left = new Map();
-      const remain = (offer, init) => left.has(offer) ? left.get(offer) : init;
+      // Stock, appetite and the buyer's cash are shared by every item on the
+      // route (one sell or buy order can feed several items), so spend them in
+      // profit order. This is the only place quantities are capped.
+      let balance = balanceOf[route.buyStore];
+      const left = new Map();   // offer → units still in stock / still wanted
+      for (const { sell, buy } of route.items.map(it => offersOf.get(it))) {
+        left.set(sell, sell.qty);
+        left.set(buy, buy.maxNumWanted);
+      }
       for (const it of route.items) {
-        let q = Math.min(it.qty, remain(it._sell, it._sell.qty), remain(it._buy, it._buy.maxNumWanted));
+        const { sell, buy } = offersOf.get(it);
+        let q = Math.min(left.get(sell), left.get(buy));
         if (it.buyPrice > 0) q = Math.min(q, Math.floor(balance / it.buyPrice + 1e-9));
         q = Math.max(q, 0);
-        left.set(it._sell, remain(it._sell, it._sell.qty) - q);
-        left.set(it._buy, remain(it._buy, it._buy.maxNumWanted) - q);
+        left.set(sell, left.get(sell) - q);
+        left.set(buy, left.get(buy) - q);
         balance -= q * it.buyPrice;
         it.qty = q;
         it.totalProfit = it.profitPerUnit * q;
-        delete it._sell;
-        delete it._buy;
       }
       route.items = route.items.filter(it => it.qty > 0);
 

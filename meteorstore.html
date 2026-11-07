@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meteor Store - Buying Offers</title>
     <script src="nav.js?v=6"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js" integrity="sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo" crossorigin="anonymous"></script>
     <style>
         * {
             margin: 0;
@@ -432,115 +432,36 @@
                 
                 if (DEBUG_MODE) console.log('🔧 Item-Skill map created:', itemSkillMap);
                 
-                // Helper function to create table row
-                const createTableRow = (offer) => {
-                    const skillName = itemSkillMap[offer.ItemName] || 'N/A';
+                // One builder for all four tables; paper tables have no Skill column.
+                const buildRow = (offer, {skill = true, rowClass = ''} = {}) => {
                     const itemData = marketAvailability[offer.ItemName];
-                    
+                    const maxPrice = offer.Price * 1.2;
                     let inRangeQty = 0;
                     let outOfRangeQty = 0;
-                    
-                    if (itemData) {
-                        const buyPrice = offer.Price;
-                        const maxPrice = buyPrice * 1.2;
-                        
-                        itemData.byPrice.forEach(sellOffer => {
-                            if (sellOffer.price > 0 && sellOffer.price <= maxPrice) {
-                                inRangeQty += sellOffer.quantity;
-                            } else if (sellOffer.price > maxPrice) {
-                                outOfRangeQty += sellOffer.quantity;
-                            }
-                        });
-                    }
-                    
-                    const availableDisplay = inRangeQty > 0 ? `${inRangeQty}` : '-';
-                    const expensiveDisplay = outOfRangeQty > 0 ? outOfRangeQty : '-';
-                    
+                    (itemData ? itemData.byPrice : []).forEach(sellOffer => {
+                        if (sellOffer.price > 0 && sellOffer.price <= maxPrice) inRangeQty += sellOffer.quantity;
+                        else if (sellOffer.price > maxPrice) outOfRangeQty += sellOffer.quantity;
+                    });
+
+                    const item = EcoRender.esc(offer.ItemName || 'N/A');
+                    const skillName = EcoRender.esc(itemSkillMap[offer.ItemName] || 'N/A');
+                    const volume = offer.Price * offer.Quantity;
                     return `
-                        <tr>
-                            <td data-value="${EcoRender.esc(offer.ItemName || 'N/A')}">${EcoRender.esc(offer.ItemName || 'N/A')}</td>
+                        <tr${rowClass ? ` class="${rowClass}"` : ''}>
+                            <td data-value="${item}">${item}</td>
                             <td data-value="${EcoRender.esc(offer.StoreName)}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
-                            <td data-value="${EcoRender.esc(skillName)}">${EcoRender.esc(skillName)}</td>
+                            ${skill ? `<td data-value="${skillName}">${skillName}</td>` : ''}
                             <td class="price align-right" data-value="${offer.Price}">${offer.Price.toFixed(2)} €</td>
                             <td class="quantity align-right" data-value="${offer.Quantity}">${offer.Quantity}</td>
-                            <td class="align-right" data-value="${inRangeQty}">${availableDisplay}</td>
-                            <td class="align-right" data-value="${outOfRangeQty}">${expensiveDisplay}</td>
-                            <td class="price align-right" data-value="${offer.Price * offer.Quantity}">${(offer.Price * offer.Quantity).toFixed(2)} €</td>
+                            <td class="align-right" data-value="${inRangeQty}">${inRangeQty > 0 ? inRangeQty : '-'}</td>
+                            <td class="align-right" data-value="${outOfRangeQty}">${outOfRangeQty > 0 ? outOfRangeQty : '-'}</td>
+                            <td class="price align-right" data-value="${volume}">${volume.toFixed(2)} €</td>
                         </tr>
                     `;
                 };
-                
-                const createPaperTableRow = (offer) => {
-                    const itemData = marketAvailability[offer.ItemName];
-                    
-                    let inRangeQty = 0;
-                    let outOfRangeQty = 0;
-                    
-                    if (itemData) {
-                        const buyPrice = offer.Price;
-                        const maxPrice = buyPrice * 1.2;
-                        
-                        itemData.byPrice.forEach(sellOffer => {
-                            if (sellOffer.price > 0 && sellOffer.price <= maxPrice) {
-                                inRangeQty += sellOffer.quantity;
-                            } else if (sellOffer.price > maxPrice) {
-                                outOfRangeQty += sellOffer.quantity;
-                            }
-                        });
-                    }
-                    
-                    const availableDisplay = inRangeQty > 0 ? `${inRangeQty}` : '-';
-                    const expensiveDisplay = outOfRangeQty > 0 ? outOfRangeQty : '-';
-                    
-                    return `
-                        <tr>
-                            <td data-value="${EcoRender.esc(offer.ItemName || 'N/A')}">${EcoRender.esc(offer.ItemName || 'N/A')}</td>
-                            <td data-value="${EcoRender.esc(offer.StoreName)}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
-                            <td class="price align-right" data-value="${offer.Price}">${offer.Price.toFixed(2)} €</td>
-                            <td class="quantity align-right" data-value="${offer.Quantity}">${offer.Quantity}</td>
-                            <td class="align-right" data-value="${inRangeQty}">${availableDisplay}</td>
-                            <td class="align-right" data-value="${outOfRangeQty}">${expensiveDisplay}</td>
-                            <td class="price align-right" data-value="${offer.Price * offer.Quantity}">${(offer.Price * offer.Quantity).toFixed(2)} €</td>
-                        </tr>
-                    `;
-                };
-                
-                const createCompletedRow = (offer) => {
-                    const skillName = itemSkillMap[offer.ItemName] || 'N/A';
-                    const itemData = marketAvailability[offer.ItemName];
-                    
-                    let inRangeQty = 0;
-                    let outOfRangeQty = 0;
-                    
-                    if (itemData) {
-                        const buyPrice = offer.Price;
-                        const maxPrice = buyPrice * 1.2;
-                        
-                        itemData.byPrice.forEach(sellOffer => {
-                            if (sellOffer.price > 0 && sellOffer.price <= maxPrice) {
-                                inRangeQty += sellOffer.quantity;
-                            } else if (sellOffer.price > maxPrice) {
-                                outOfRangeQty += sellOffer.quantity;
-                            }
-                        });
-                    }
-                    
-                    const availableDisplay = inRangeQty > 0 ? `${inRangeQty}` : '-';
-                    const expensiveDisplay = outOfRangeQty > 0 ? outOfRangeQty : '-';
-                    
-                    return `
-                        <tr class="row-available">
-                            <td data-value="${EcoRender.esc(offer.ItemName || 'N/A')}">${EcoRender.esc(offer.ItemName || 'N/A')}</td>
-                            <td data-value="${EcoRender.esc(offer.StoreName)}">${EcoRender.storeNameHTML(offer.StoreName)}</td>
-                            <td data-value="${EcoRender.esc(skillName)}">${EcoRender.esc(skillName)}</td>
-                            <td class="price align-right" data-value="${offer.Price}">${offer.Price.toFixed(2)} €</td>
-                            <td class="quantity align-right" data-value="${offer.Quantity}">${offer.Quantity}</td>
-                            <td class="align-right" data-value="${inRangeQty}">${availableDisplay}</td>
-                            <td class="align-right" data-value="${outOfRangeQty}">${expensiveDisplay}</td>
-                            <td class="price align-right" data-value="${offer.Price * offer.Quantity}">${(offer.Price * offer.Quantity).toFixed(2)} €</td>
-                        </tr>
-                    `;
-                };
+                const createTableRow      = offer => buildRow(offer);
+                const createPaperTableRow = offer => buildRow(offer, {skill: false});
+                const createCompletedRow  = offer => buildRow(offer, {rowClass: 'row-available'});
 
                 const stores = storesData.Stores || [];
                 if (DEBUG_MODE) console.log(`🏪 Total stores: ${stores.length}`);

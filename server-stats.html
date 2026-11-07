@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Server Stats - White Tiger</title>
     <script src="nav.js?v=6"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js" integrity="sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo" crossorigin="anonymous"></script>
     <style>
         * {
             margin: 0;
@@ -55,7 +55,6 @@
             color: #f85149;
             display: none;
         }
-
 
         .chart-options {
             display: flex;
@@ -195,10 +194,6 @@
             gdp:            'GDP',
         };
 
-        function serverBase(server) {
-            return `https://gs1-${server.code}.play.eco`;
-        }
-
         async function fetchJson(url) {
             // A dead host would otherwise hold up Promise.all in main() until the browser gives up.
             const r = await fetch(url, { signal: AbortSignal.timeout(4000) });
@@ -208,7 +203,7 @@
 
         async function fetchDataset(server, dataSet) {
             try {
-                return await fetchJson(`${serverBase(server)}/datasets/get?dataSet=${dataSet}`);
+                return await fetchJson(`https://gs1-${server.code}.play.eco/datasets/get?dataSet=${dataSet}`);
             } catch {
                 return null;
             }

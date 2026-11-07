@@ -171,14 +171,6 @@
     <script>
         const API = 'https://gs1-wt.play.eco/api/v1';
 
-        function escapeHtml(s) {
-            return String(s)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
         function stateColor(state) {
             if (state === 'Active')   return '#3fb950';
             if (state === 'Proposed') return '#e3b341';
@@ -252,7 +244,7 @@
                 // Render
                 container.innerHTML = lawElections.map(e => {
                     const color = stateColor(e.State);
-                    const badge = `<span class="state-badge" style="color:${color};border-color:${color}22;background:${color}11">${escapeHtml(e.State)}</span>`;
+                    const badge = `<span class="state-badge" style="color:${color};border-color:${color}22;background:${color}11">${LawRender.esc(e.State)}</span>`;
 
                     const provisionsHtml = e.lawProvisions.map(p => {
                         const oldLaw = lawMap[p.oldId];
@@ -285,9 +277,9 @@
                         return `
                             <div class="provision">
                                 <div class="provision-title">
-                                    <span class="prov-old"><a href="law-view.html?id=${p.oldId}">${escapeHtml(oldLaw.Name)}</a></span>
+                                    <span class="prov-old"><a href="law-view.html?id=${p.oldId}">${LawRender.esc(oldLaw.Name)}</a></span>
                                     <span class="prov-arrow">&rarr;</span>
-                                    <span class="prov-new"><a href="law-view.html?id=${p.newId}">${escapeHtml(newLaw.Name)}</a></span>
+                                    <span class="prov-new"><a href="law-view.html?id=${p.newId}">${LawRender.esc(newLaw.Name)}</a></span>
                                     <span class="delta"><span class="ins">+${ins}</span><span class="del">\u2212${del}</span></span>
                                 </div>
                                 ${userSection}
@@ -301,8 +293,8 @@
                         <div class="election-card">
                             <div class="election-header">
                                 ${badge}
-                                <span class="election-name">${escapeHtml(e.Name)}</span>
-                                <span class="election-creator">by ${escapeHtml(e.Creator)}</span>
+                                <span class="election-name">${LawRender.esc(e.Name)}</span>
+                                <span class="election-creator">by ${LawRender.esc(e.Creator)}</span>
                             </div>
                             ${provisionsHtml}
                         </div>

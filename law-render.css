@@ -1,0 +1,80 @@
+/* Styles for the markup law-render.js emits (LawRender.formatEcoText). */
+
+.eco-header {
+    color: #58a6ff;
+    font-size: 0.875rem;
+    font-weight: bold;
+    margin: 2rem 0 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #30363d;
+}
+
+.eco-header:first-child { margin-top: 0; }
+.eco-govt     { color: #e3b341; }
+.eco-currency { color: #3fb950; }
+.eco-bank     { color: #58a6ff; }
+.eco-positive { color: #3fb950; }
+.eco-comment  { color: #6a9955; font-style: italic; }
+
+.eco-foldout {
+    position: relative;
+    display: inline-block;
+}
+
+.eco-foldout-label {
+    color: #58a6ff;
+    font-size: 0.8em;
+    border-bottom: 1px dotted #58a6ff;
+    cursor: default;
+}
+
+.eco-foldout-tooltip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    z-index: 100;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 10px 12px;
+    min-width: 400px;
+    max-width: 700px;
+    font-size: 0.8rem;
+    color: #8b949e;
+    line-height: 1.8;
+    white-space: normal;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+}
+
+.eco-foldout:hover .eco-foldout-tooltip {
+    display: block;
+}
+
+.eco-line         { display: flex; line-height: 1.7; padding-right: 16px; }
+.eco-line-block   { margin-top: 0.8em; }
+.eco-ln-wrap      { flex-shrink: 0; width: 40px; }
+.eco-ln           { color: #6e7681; font-size: 0.78em; display: block; text-align: right;
+                    padding-right: 12px; user-select: none; padding-top: 1px;
+                    border-right: 1px solid #21262d; }
+.eco-ln-empty     { color: transparent; border-right: 1px solid #21262d; }
+.eco-lc           { flex: 1; margin-left: 14px; }
+.eco-spacer       { height: 0.4em; }
+
+.eco-kw-event { color: #c586c0; }
+.eco-kw-then  { color: #4ec9b0; }
+.eco-kw-cond  { color: #c586c0; }
+.eco-kw-op    { color: #569cd6; }
+
+.eco-chip {
+    display: inline-block;
+    background: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-size: 0.8em;
+    color: #c9d1d9;
+    margin: 0 1px;
+    vertical-align: middle;
+    white-space: nowrap;
+}

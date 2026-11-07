@@ -9,7 +9,6 @@
  *   LawDiff.preprocessEcoLines(raw)  → string[]  normalized display lines
  *   LawDiff.renderSplitBlock(old, new)→ HTML      side-by-side diff, collapsed context
  *   LawDiff.countChanges(old, new)    → {del,ins} removed / added line counts
- *   LawDiff.isIdentical(oldRaw,newRaw)→ boolean   cheap equality check
  *
  * The rendered lines contain inline HTML (spans for colors/chips/keywords) but no
  * wrapper divs, so they can be compared as plain strings.
@@ -33,7 +32,19 @@
     // huge law cannot exhaust memory.
     const MAX_LCS_CELLS = 4e6;
 
+    // Pages count changes and then render the same line arrays, so each pair
+    // is diffed once. Keyed by array identity; entries die with the arrays.
+    const diffCache = new WeakMap();
+
     function computeDiff(a, b) {
+        let byB = diffCache.get(a);
+        if (!byB) diffCache.set(a, byB = new WeakMap());
+        let diff = byB.get(b);
+        if (!diff) byB.set(b, diff = uncachedDiff(a, b));
+        return diff;
+    }
+
+    function uncachedDiff(a, b) {
         // Common prefix/suffix need no LCS and are most of a typical revision.
         let pre = 0;
         while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
@@ -184,19 +195,12 @@
         };
     }
 
-    // True when the two texts render to an identical set of lines.
-    function isIdentical(oldRaw, newRaw) {
-        const a = preprocessEcoLines(oldRaw), b = preprocessEcoLines(newRaw);
-        return a.length === b.length && a.every((l, i) => l === b[i]);
-    }
-
     window.LawDiff = {
         preprocessEcoLines,
         computeDiff,
         buildHunks,
         colorLine,
         renderSplitBlock,
-        countChanges,
-        isIdentical
+        countChanges
     };
 })();

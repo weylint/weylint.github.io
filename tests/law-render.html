@@ -134,8 +134,8 @@
         <span class="test-name">${t.name}</span>
       </div>
       ${ok ? '' : `
-        <div class="row"><span class="row-label">expected:</span><span class="row-value">${escHtml(t.expect)}</span></div>
-        <div class="row"><span class="row-label">got:</span><span class="row-value got">${escHtml(got)}</span></div>
+        <div class="row"><span class="row-label">expected:</span><span class="row-value">${LawRender.esc(t.expect)}</span></div>
+        <div class="row"><span class="row-label">got:</span><span class="row-value got">${LawRender.esc(got)}</span></div>
       `}
     `;
     resultsEl.appendChild(div);
@@ -145,13 +145,6 @@
   summaryEl.textContent = `${passed} / ${total} tests passed`;
   summaryEl.className = passed === total ? 'all-pass' : 'has-fail';
 
-  function escHtml(s) {
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
 </script>
 </body>
 </html>
